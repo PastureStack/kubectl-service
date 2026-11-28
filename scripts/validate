@@ -35,9 +35,9 @@ grep -Fq 'ARG TRIVY_GIT_COMMIT=3f6334d223b52188324af3b9923b4249cd206652' Dockerf
 grep -Fq 'ARG TRIVY_SOURCE_SHA256=51eda136938852b3aba4de9dc5cd8f2a8d07fabccd9118e7e671f4ab02576295' Dockerfile.dapper
 grep -Fq 'ARG TRIVY_UPSTREAM_GRPC_VERSION=v1.84.0' Dockerfile.dapper
 grep -Fq 'ARG TRIVY_GRPC_VERSION=v1.84.0' Dockerfile.dapper
-grep -Fq 'ARG TRIVY_GO_VERSION=1.26.11' Dockerfile.dapper
-grep -Fq 'ARG TRIVY_GO_SHA256_amd64=9849f4e04ee35303714e34fbc3ac8ab44ea3e448a95aa182f91e3b9b79c710ec' Dockerfile.dapper
-grep -Fq 'ARG TRIVY_GO_SHA256_arm64=6c2f29b458b5add0835f18b776f69c8881a6d88428f1484a6da55755e620757e' Dockerfile.dapper
+grep -Fq 'ARG TRIVY_GO_VERSION=1.27.4' Dockerfile.dapper
+grep -Fq 'ARG TRIVY_GO_SHA256_amd64=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840' Dockerfile.dapper
+grep -Fq 'ARG TRIVY_GO_SHA256_arm64=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92' Dockerfile.dapper
 grep -Fq 'https://go.dev/dl/go${TRIVY_GO_VERSION}.linux-${trivy_go_arch}.tar.gz' Dockerfile.dapper
 grep -Fq 'export GOTOOLCHAIN=local' Dockerfile.dapper
 grep -Fq 'test "$(go version | awk '\''{print $3}'\'')" = "go${TRIVY_GO_VERSION}"' Dockerfile.dapper
@@ -46,7 +46,7 @@ grep -Fq 'CGO_ENABLED=0 GOEXPERIMENT=jsonv2 GOFLAGS=-mod=mod' Dockerfile.dapper
 grep -Fq 'go get "google.golang.org/grpc@${TRIVY_GRPC_VERSION}"' Dockerfile.dapper
 grep -Fq 'ARG DOCKER_GRPC_VERSION=v1.83.2' Dockerfile.dapper
 grep -Fq 'ARG BUILDX_GO_ARCHIVE_VERSION=v0.3.0' Dockerfile.dapper
-grep -Fq 'ARG BUILDX_X_MOD_VERSION=v0.41.0' Dockerfile.dapper
+grep -Fq 'ARG BUILDX_X_MOD_VERSION=v0.42.0' Dockerfile.dapper
 grep -Fq 'ARG BUILDX_UPSTREAM_GRPC_VERSION=v1.82.1' Dockerfile.dapper
 grep -Fq 'ARG BUILDX_GRPC_VERSION=v1.83.2' Dockerfile.dapper
 grep -Fq 'go get "github.com/moby/go-archive@${BUILDX_GO_ARCHIVE_VERSION}" "golang.org/x/mod@${BUILDX_X_MOD_VERSION}" "google.golang.org/grpc@${BUILDX_GRPC_VERSION}"' Dockerfile.dapper
