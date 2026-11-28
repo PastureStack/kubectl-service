@@ -5,13 +5,25 @@ import json
 from pathlib import Path
 
 
-def build_policy_report(report):
-    """Preserve the existing exact, unshipped Linux-header boundary only."""
+def build_policy_report(report, review=None):
+    """Exclude only individually reviewed, unshipped header findings.
+
+    The native owned-file/CNA checks must also pass before this policy runs.
+    New IDs, changed subjects and all Low/Medium findings remain visible.
+    """
+    if review is None:
+        review = json.loads((Path(__file__).resolve().parents[2] /
+                             'security/linux-libc-dev-review.json').read_text(encoding='utf-8'))
+    package = review['package']
+    known = {(row['cve'], row['severity']) for row in review['entries']
+             if row['severity'] in ('HIGH', 'CRITICAL')}
     filtered = copy.deepcopy(report)
     for result in filtered.get("Results", []):
         result["Vulnerabilities"] = [item for item in result.get("Vulnerabilities") or []
-            if not (item.get("PkgName") == "linux-libc-dev"
-                    and item.get("InstalledVersion") == "7.0.0-38.38"
+            if not (item.get("PkgName") == package['name']
+                    and item.get("InstalledVersion") == package['version']
+                    and (item.get('PkgIdentifier') or {}).get('PURL') == package['purl']
+                    and (item.get('VulnerabilityID'), item.get('Severity')) in known
                     and not str(item.get("FixedVersion") or "").strip()
                     and item.get("Status") == "affected")]
     return filtered

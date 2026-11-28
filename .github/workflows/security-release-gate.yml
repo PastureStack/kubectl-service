@@ -24,7 +24,7 @@ jobs:
     env:
       DAPPER_IMAGE: pasturestack-kubectl-service-dapper:security-gate
       DAPPER_TRIVY_CACHE: /tmp/pasturestack-trivy-cache
-      VERSION_OVERRIDE: v0.9.21
+      VERSION_OVERRIDE: v0.9.22
     steps:
       - name: Check out the complete source history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,6 +68,28 @@ jobs:
       - name: Check complete product and builder reports
         shell: bash
         run: bash .github/scripts/check-image-policies.sh
+
+      - name: Retain independent builder diagnostics after a product failure
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if docker image inspect "$DAPPER_IMAGE" >/dev/null 2>&1; then
+            mkdir -p dist
+            socket_group=$(stat -c '%g' /var/run/docker.sock)
+            docker run --rm --user "$(id -u):$(id -g)" --group-add "$socket_group" \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$DAPPER_TRIVY_CACHE:/tmp/trivy-cache" -v "$PWD/dist:/evidence" \
+              --entrypoint /usr/local/bin/trivy "$DAPPER_IMAGE" image \
+              --cache-dir /tmp/trivy-cache --skip-db-update --offline-scan --scanners vuln,secret \
+              --list-all-pkgs --format json --output /evidence/dapper.raw.json "$DAPPER_IMAGE"
+            docker run --rm --user "$(id -u):$(id -g)" --group-add "$socket_group" \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$DAPPER_TRIVY_CACHE:/tmp/trivy-cache" -v "$PWD/dist:/evidence" \
+              --entrypoint /usr/local/bin/trivy "$DAPPER_IMAGE" image \
+              --cache-dir /tmp/trivy-cache --skip-db-update --offline-scan \
+              --format cyclonedx --output /evidence/dapper.cdx.json "$DAPPER_IMAGE"
+          fi
 
       - name: Upload short-lived SBOM and scan evidence
         if: ${{ always() && hashFiles('dist/*.json') != '' }}

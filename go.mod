@@ -2,7 +2,7 @@ module github.com/PastureStack/kubectl-service
 
 go 1.26.0
 
-toolchain go1.27.3
+toolchain go1.27.4
 
 require (
 	github.com/rancher/event-subscriber v0.0.0-20160713200406-2e42f210dae2
@@ -12,8 +12,9 @@ require (
 )
 
 require (
-	github.com/gorilla/websocket v1.5.3 // indirect
-	golang.org/x/sys v0.47.0 // indirect
+	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4 // indirect
+	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 )
 
 replace github.com/rancher/event-subscriber => ./third_party/event-subscriber

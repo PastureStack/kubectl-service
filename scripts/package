@@ -15,7 +15,7 @@ HELM_GIT_COMMIT=${HELM_GIT_COMMIT:-3900f434fd3ef2b84065dc04508df48f288dba00}
 HELM_SOURCE_SHA256=${HELM_SOURCE_SHA256:-f1a1aa56fff071cfa1eecc18c6a7212b2e5c7a0a123fd8e4dcae620bd51b4286}
 HELM_LICENSE_SHA256=${HELM_LICENSE_SHA256:-881467e52efeb1807406134b0ec04b1c6f52dc9dc49382713ef9ac4e0cae42f8}
 HELM_ORAS_GO_VERSION=${HELM_ORAS_GO_VERSION:-2.6.2}
-HELM_X_CRYPTO_VERSION=${HELM_X_CRYPTO_VERSION:-0.57.0}
+HELM_X_CRYPTO_VERSION=${HELM_X_CRYPTO_VERSION:-0.59.0}
 HELM_PATCHED_GO_MOD_SHA256=${HELM_PATCHED_GO_MOD_SHA256:-76accd79d2f7cec3edaf79d444438d0f5bdc0b1f1fd57485a299ba5491fcb319}
 HELM_PATCHED_GO_SUM_SHA256=${HELM_PATCHED_GO_SUM_SHA256:-2913265cc341d02288ad38054b13d8c6a11b185513b7169293706d0878c4f59a}
 
@@ -67,16 +67,17 @@ if [ -n "${DOCKER_BUILD_NETWORK:-}" ]; then
     build_args+=(--network "${DOCKER_BUILD_NETWORK}")
 fi
 
+docker build "${build_args[@]}" --target qualified_backports -t "$IMAGE-backports" .
 docker build "${build_args[@]}" -t "$IMAGE" .
 
 test "$(docker run --rm --entrypoint /usr/bin/helm "$IMAGE" version --template '{{ .Version }} {{ .GitCommit }} {{ .GitTreeState }} {{ .GoVersion }}')" \
-    = "${HELM_VERSION} ${HELM_GIT_COMMIT} clean go1.27.3"
+    = "${HELM_VERSION} ${HELM_GIT_COMMIT} clean go1.27.4"
 docker run --rm --entrypoint /usr/bin/kubectl "$IMAGE" version --client=true --output=json \
     | grep -Fq "${KUBERNETES_VERSION#v}"
 test "$(docker image inspect "$IMAGE" --format '{{.Config.User}}')" = "65534:65534"
 test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "io.pasturestack.kubernetes.version"}}')" = "$KUBERNETES_VERSION"
 test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "io.pasturestack.helm.version"}}')" = "$HELM_VERSION"
-test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "io.pasturestack.tools.compiler"}}')" = "go1.27.3"
+test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "io.pasturestack.tools.compiler"}}')" = "go1.27.4"
 test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "io.pasturestack.helm.oras-go.version"}}')" = "$HELM_ORAS_GO_VERSION"
 test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "io.pasturestack.helm.x-crypto.version"}}')" = "$HELM_X_CRYPTO_VERSION"
 dpkg --compare-versions "$(docker run --rm --entrypoint /usr/bin/dpkg-query "$IMAGE" -W -f='${Version}' libc6)" ge "$(awk -F= '$1 == "libc6" { print $2 }' ubuntu-security-packages.lock)"
@@ -122,6 +123,8 @@ trivy image --skip-db-update --offline-scan --scanners vuln,secret \
     --output ../dist/kubectl-service.security-raw.json "$IMAGE"
 trivy image --skip-db-update --offline-scan --format cyclonedx \
     --output ../dist/kubectl-service.cdx.json "$IMAGE"
+trivy image --skip-db-update --offline-scan --format cyclonedx \
+    --output ../dist/backport-stage.cdx.json "$IMAGE-backports"
 trivy image --skip-db-update --offline-scan --scanners vuln,secret \
     --vex ../security/runtime-openvex.json --vex ../dist/ubuntu-backports/openvex.json \
     --severity CRITICAL,HIGH --exit-code 1 "$IMAGE"
