@@ -162,7 +162,7 @@ RUN set -eux; \
     cp vendor.mod go.mod; \
     cp vendor.sum go.sum; \
     GOFLAGS=-mod=mod GOWORK=off GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org GOMODCACHE=/tmp/docker-go-mod \
-        go get "golang.org/x/text@${DOCKER_X_TEXT_VERSION}" "google.golang.org/grpc@${DOCKER_GRPC_VERSION}" "golang.org/x/net@v0.63.0" \
+        go get "golang.org/x/text@${DOCKER_X_TEXT_VERSION}" "google.golang.org/grpc@${DOCKER_GRPC_VERSION}" "golang.org/x/net@v0.63.0" "github.com/go-jose/go-jose/v4@v4.1.6" \
           "github.com/containerd/containerd/v2@${SECURITY_CONTAINERD_VERSION}" \
           "go.opentelemetry.io/otel@${SECURITY_OTEL_VERSION}" "go.opentelemetry.io/otel/sdk@${SECURITY_OTEL_VERSION}" \
           "go.opentelemetry.io/otel/exporters/otlp/otlptrace@${SECURITY_OTEL_VERSION}" \
@@ -181,6 +181,7 @@ RUN set -eux; \
     chmod +x /usr/bin/docker; \
     docker --version | grep -F "Docker version ${DOCKER_VERSION},"; \
     go version -m /usr/bin/docker > /licenses/DOCKER-CLI-GO-VERSION.txt; \
+    grep -F $'dep\tgithub.com/go-jose/go-jose/v4\tv4.1.6\t' /licenses/DOCKER-CLI-GO-VERSION.txt; \
     test "$(awk 'NR == 1 { print $NF }' /licenses/DOCKER-CLI-GO-VERSION.txt)" = "go${GO_VERSION}"; \
     grep -F $'dep\tgolang.org/x/text\t'"${DOCKER_X_TEXT_VERSION}"$'\t' /licenses/DOCKER-CLI-GO-VERSION.txt; \
     grep -F $'dep\tgoogle.golang.org/grpc\t'"${DOCKER_GRPC_VERSION}"$'\t' /licenses/DOCKER-CLI-GO-VERSION.txt; \
