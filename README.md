@@ -20,9 +20,9 @@ package. OCI labels, SBOM and release attestations bind the published bytes.
 ## Runtime contract
 
 - Helm operations always use Helm `v4.2.4`, rebuilt from its pinned upstream
-  source with Go `1.27.3` and patched ORAS `v2.6.2`.
+  source with Go `1.27.4` and patched ORAS `v2.6.2`.
 - Kubernetes operations use `kubectl v1.36.4`, rebuilt from the pinned official
-  source archive with Go `1.27.3`.
+  source archive with Go `1.27.4`.
 - Catalog event names and reply shapes remain unchanged.
 - The former backend selector has been removed. No runtime fallback or
   automatic conversion exists.
@@ -60,6 +60,6 @@ See [COMPATIBILITY.md](COMPATIBILITY.md), [SECURITY.md](SECURITY.md), and
 
 ## Security inputs
 
-Maintained Go builds select the patched Go 1.27.3 compiler without raising the existing Go language requirement. Ubuntu build/runtime stages apply the checksum-pinned `ca-certificates 20260816ubuntu0.26.04.1` security package after their frozen APT baseline; the final trust store and installed version are verified. Release artifacts must pass the repository's existing checks before publication.
+Maintained Go builds select the patched Go 1.27.4 compiler without raising the existing Go language requirement. Ubuntu build/runtime stages apply the checksum-pinned `ca-certificates 20260816ubuntu0.26.04.1` security package after their frozen APT baseline; the final trust store and installed version are verified. Release artifacts must pass the repository's existing checks before publication.
 
 Helm and kubectl retain their upstream versions and source checksums; their source builds select `golang.org/x/net v0.60.0`, and the packaged binaries' build metadata verifies that selection. The private per-user CA bundle is copied only after the system CA security update.

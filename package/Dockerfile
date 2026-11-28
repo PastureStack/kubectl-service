@@ -2,7 +2,7 @@
 FROM ghcr.io/pasturestack/ubuntu-security-backports:v0.1.1@sha256:45d6b507b63a18459ae5cf76afd4d9731f8ef43b9c40e4c3dbb01899e1752b19 AS ubuntu_security_backports
 FROM docker:29.7.2-cli@sha256:000bb62ff495f986c9f5578eb67cc2cb98b91138eda81d7762d5371eb8a497fe AS snapshot-ca-certificates
 
-FROM golang:1.27.3-bookworm@sha256:972b4110ba0f47539a975c31e52c64765e1ff19f2d74469ae4a595c6676e80a5 AS helm-builder
+FROM golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS helm-builder
 
 ARG HELM_VERSION=v4.2.4
 ARG HELM_GIT_COMMIT=3900f434fd3ef2b84065dc04508df48f288dba00
@@ -17,7 +17,7 @@ ARG HELM_PATCHED_GO_SUM_SHA256=2913265cc341d02288ad38054b13d8c6a11b185513b716929
 ENV GOMAXPROCS=2 GOTELEMETRY=off GOTOOLCHAIN=local
 
 RUN set -eux; \
-    test "$(go version)" = "go version go1.27.3 linux/amd64"; \
+    test "$(go version)" = "go version go1.27.4 linux/amd64"; \
     mkdir -p /src/helm /out; \
     curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
         --output /tmp/helm-source.tar.gz "https://codeload.github.com/helm/helm/tar.gz/refs/tags/${HELM_VERSION}"; \
@@ -45,7 +45,7 @@ RUN set -eux; \
         -ldflags "-w -s -X helm.sh/helm/v4/internal/version.version=${HELM_VERSION} -X helm.sh/helm/v4/internal/version.metadata= -X helm.sh/helm/v4/internal/version.gitCommit=${HELM_GIT_COMMIT} -X helm.sh/helm/v4/internal/version.gitTreeState=clean" \
         -o /out/helm ./cmd/helm; \
     test "$(/out/helm version --template '{{ .Version }} {{ .GitCommit }} {{ .GitTreeState }} {{ .GoVersion }}')" \
-        = "${HELM_VERSION} ${HELM_GIT_COMMIT} clean go1.27.3"; \
+        = "${HELM_VERSION} ${HELM_GIT_COMMIT} clean go1.27.4"; \
     go version -m /out/helm > /out/HELM-BUILDINFO.txt; \
     awk -v expected="v${HELM_ORAS_GO_VERSION}" \
         '$1 == "dep" && $2 == "oras.land/oras-go/v2" && $3 == expected { found=1 } END { exit found ? 0 : 1 }' \
@@ -60,7 +60,7 @@ RUN set -eux; \
     chmod 0555 /out/helm; \
     chmod 0444 /out/HELM-BUILDINFO.txt /out/HELM-LICENSE
 
-FROM golang:1.27.3-bookworm@sha256:972b4110ba0f47539a975c31e52c64765e1ff19f2d74469ae4a595c6676e80a5 AS kubectl-builder
+FROM golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS kubectl-builder
 
 ARG KUBERNETES_VERSION=v1.36.4
 ARG KUBERNETES_GIT_COMMIT=bb826b1d48562f110659e64e8ec444327433db95
@@ -70,7 +70,7 @@ ARG KUBERNETES_X_NET_VERSION=v0.60.0
 ENV GOMAXPROCS=2 GOTELEMETRY=off GOTOOLCHAIN=local
 
 RUN set -eux; \
-    test "$(go version)" = "go version go1.27.3 linux/amd64"; \
+    test "$(go version)" = "go version go1.27.4 linux/amd64"; \
     mkdir -p /src/kubernetes /out; \
     curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
         --output /tmp/kubernetes-source.tar.gz "https://dl.k8s.io/${KUBERNETES_VERSION}/kubernetes-src.tar.gz"; \
@@ -85,14 +85,14 @@ RUN set -eux; \
     test "$(GOWORK=off go list -m -f '{{.Version}}' golang.org/x/net)" = "${KUBERNETES_X_NET_VERSION}"; \
     GOWORK=off go list -deps ./cmd/kubectl > /out/KUBECTL-PACKAGES.txt; \
     if grep -Eq '^golang.org/x/crypto/openpgp(/|$)' /out/KUBECTL-PACKAGES.txt; then echo 'Forbidden OpenPGP dependency' >&2; exit 1; fi; \
-    GOWORK=off GO_VERSION=1.27.3 FORCE_HOST_GO=1 KUBE_BUILD_PLATFORMS=linux/amd64 \
+    GOWORK=off GO_VERSION=1.27.4 FORCE_HOST_GO=1 KUBE_BUILD_PLATFORMS=linux/amd64 \
         KUBE_GIT_VERSION="${KUBERNETES_VERSION}" KUBE_GIT_COMMIT="${KUBERNETES_GIT_COMMIT}" \
         KUBE_GIT_TREE_STATE=clean KUBE_GIT_MAJOR=1 KUBE_GIT_MINOR=36 \
         ./hack/make-rules/build.sh cmd/kubectl; \
     install -m 0555 _output/local/go/bin/kubectl /out/kubectl; \
     /out/kubectl version --client=true --output=json | grep -Fq "\"gitVersion\": \"${KUBERNETES_VERSION}\""; \
     go version -m /out/kubectl > /out/KUBECTL-BUILDINFO.txt; \
-    grep -Fq '/out/kubectl: go1.27.3' /out/KUBECTL-BUILDINFO.txt; \
+    grep -Fq '/out/kubectl: go1.27.4' /out/KUBECTL-BUILDINFO.txt; \
     awk -v expected="${KUBERNETES_X_NET_VERSION}" \
         '$1 == "dep" && $2 == "golang.org/x/net" && $3 == expected { found=1 } END { exit found ? 0 : 1 }' \
         /out/KUBECTL-BUILDINFO.txt; \
@@ -151,7 +151,7 @@ RUN set -eux; \
     /usr/bin/kubectl completion bash > /etc/bash_completion.d/kubectl; \
     /usr/bin/kubectl version --client=true --output=json | grep -F "${KUBERNETES_VERSION#v}"; \
     test "$(/usr/bin/helm version --template '{{ .Version }} {{ .GitCommit }} {{ .GitTreeState }} {{ .GoVersion }}')" \
-        = "${HELM_VERSION} ${HELM_GIT_COMMIT} clean go1.27.3"; \
+        = "${HELM_VERSION} ${HELM_GIT_COMMIT} clean go1.27.4"; \
     dpkg -i /opt/pasturestack-ca-certificates.deb && \
     update-ca-certificates --fresh && \
     test "$(dpkg-query -W -f='${Version}' ca-certificates)" = '20260816ubuntu0.26.04.2' && \
@@ -188,7 +188,7 @@ LABEL org.opencontainers.image.title="pasturestack-kubectl-service" \
       org.opencontainers.image.revision="${SOURCE_REVISION}" \
       io.pasturestack.kubernetes.version="${KUBERNETES_VERSION}" \
       io.pasturestack.helm.version="${HELM_VERSION}" \
-      io.pasturestack.tools.compiler="go1.27.3" \
+      io.pasturestack.tools.compiler="go1.27.4" \
       io.pasturestack.helm.oras-go.version="${HELM_ORAS_GO_VERSION}" \
       io.pasturestack.helm.x-crypto.version="${HELM_X_CRYPTO_VERSION}" \
       io.pasturestack.ubuntu.snapshot="20260909T000000Z" \
