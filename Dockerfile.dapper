@@ -243,7 +243,8 @@ RUN set -eux; \
     test "$(cat /licenses/TRIVY-BUILDINFO.txt)" = "Version: ${TRIVY_VERSION}"; \
     go version -m /usr/local/bin/trivy > /licenses/TRIVY-GO-VERSION.txt; \
     grep -F "github.com/containerd/containerd/v2" /licenses/TRIVY-GO-VERSION.txt | grep -F "${TRIVY_CONTAINERD_VERSION}"; \
-    test "$(awk 'NR == 1 { print $NF }' /licenses/TRIVY-GO-VERSION.txt)" = "go${TRIVY_GO_VERSION}-X:jsonv2"; \
+    test "$(awk 'NR == 1 { print $NF }' /licenses/TRIVY-GO-VERSION.txt)" = "go${TRIVY_GO_VERSION}"; \
+    grep -F 'GOEXPERIMENT=jsonv2' /licenses/TRIVY-GO-VERSION.txt; \
     grep -F $'dep\tgoogle.golang.org/grpc\t'"${TRIVY_GRPC_VERSION}"$'\t' /licenses/TRIVY-GO-VERSION.txt; \
     cd /; \
     rm -rf /opt/trivy-go /tmp/trivy-src /tmp/trivy.tar.gz /tmp/trivy-go-mod /tmp/go-build-cache
