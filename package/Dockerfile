@@ -34,7 +34,7 @@ RUN set -eux; \
     go mod tidy; \
     echo "${HELM_PATCHED_GO_MOD_SHA256}  go.mod" | sha256sum -c -; \
     echo "${HELM_PATCHED_GO_SUM_SHA256}  go.sum" | sha256sum -c -; \
-    go get "golang.org/x/net@v${HELM_X_NET_VERSION}" "golang.org/x/crypto@v${HELM_X_CRYPTO_VERSION}"; \
+    go get "golang.org/x/net@v${HELM_X_NET_VERSION}" "golang.org/x/crypto@v${HELM_X_CRYPTO_VERSION}" go.opentelemetry.io/otel@v1.47.0 go.opentelemetry.io/otel/trace@v1.47.0 go.opentelemetry.io/otel/sdk@v1.47.0; \
     go mod verify; \
     go list -deps ./cmd/helm > /out/HELM-PACKAGES.txt; \
     if grep -Eq '^golang.org/x/crypto/openpgp(/|$)' /out/HELM-PACKAGES.txt; then echo 'Forbidden OpenPGP dependency' >&2; exit 1; fi; \
@@ -79,7 +79,7 @@ RUN set -eux; \
     rm -f /tmp/kubernetes-source.tar.gz; \
     cd /src/kubernetes; \
     echo "${KUBERNETES_LICENSE_SHA256}  LICENSE" | sha256sum -c -; \
-    GOWORK=off go get "golang.org/x/net@${KUBERNETES_X_NET_VERSION}"; \
+    GOWORK=off go get "golang.org/x/net@${KUBERNETES_X_NET_VERSION}" go.opentelemetry.io/otel@v1.47.0 go.opentelemetry.io/otel/trace@v1.47.0 go.opentelemetry.io/otel/sdk@v1.47.0; \
     GOWORK=off go mod tidy; \
     GOWORK=off go mod vendor; \
     test "$(GOWORK=off go list -m -f '{{.Version}}' golang.org/x/net)" = "${KUBERNETES_X_NET_VERSION}"; \
@@ -102,6 +102,36 @@ RUN set -eux; \
 FROM ubuntu:26.04@sha256:2260313b31c8c011cd2eebe728008efac1b3982be73eb71348ea2648d2c0e09b
 
 COPY --from=snapshot-ca-certificates /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+ARG DAPPER_HOST_ARCH=amd64
+COPY ubuntu-apt-security.lock /licenses/ubuntu-apt-security.lock
+ADD --checksum=sha256:0de729b8fe0e1c67c04e8e8d5bd6e0420dbd47f75b93f0b71c8e740edc2d5ffc https://security.ubuntu.com/ubuntu/pool/main/a/apt/apt_3.2.1ubuntu0.1_amd64.deb /tmp/apt-amd64.deb
+ADD --checksum=sha256:94e5d41303265b66af0f8c70ade18bfb77260ad286edee6c8045faddef82b94c https://security.ubuntu.com/ubuntu/pool/main/a/apt/libapt-pkg7.0_3.2.1ubuntu0.1_amd64.deb /tmp/libapt-pkg7.0-amd64.deb
+ADD --checksum=sha256:195d94000a23c71f6661b4315d656650181d4ffedf3d3a36c6d158c3628d528a https://ports.ubuntu.com/ubuntu-ports/pool/main/a/apt/apt_3.2.1ubuntu0.1_arm64.deb /tmp/apt-arm64.deb
+ADD --checksum=sha256:a77e4bd3b761711d9d12ac4d17d9e05aaf7b6b754270831793943c6caa25e41f https://ports.ubuntu.com/ubuntu-ports/pool/main/a/apt/libapt-pkg7.0_3.2.1ubuntu0.1_arm64.deb /tmp/libapt-pkg7.0-arm64.deb
+RUN set -eux; \
+    native_arch=$(dpkg --print-architecture); \
+    test "${native_arch}" = "${DAPPER_HOST_ARCH}"; \
+    case "${native_arch}" in amd64|arm64) ;; *) exit 1 ;; esac; \
+    set --; \
+    while read -r arch package version bytes sha; do \
+        case "${arch}" in ''|'#'*) continue ;; esac; \
+        test "${arch}" = "${native_arch}" || continue; \
+        deb="/tmp/${package}-${arch}.deb"; \
+        test "$(dpkg-query -W -f='${db:Status-Status}' "${package}")" = installed; \
+        dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "${package}")" le "${version}"; \
+        test "$(dpkg-deb -f "${deb}" Package)" = "${package}"; \
+        test "$(dpkg-deb -f "${deb}" Version)" = "${version}"; \
+        test "$(dpkg-deb -f "${deb}" Architecture)" = "${arch}"; \
+        test "$(stat -c '%s' "${deb}")" = "${bytes}"; \
+        printf '%s  %s\n' "${sha}" "${deb}" | sha256sum -c -; \
+        set -- "$@" "${deb}"; \
+    done < /licenses/ubuntu-apt-security.lock; \
+    test "$#" -eq 2; \
+    DEBIAN_FRONTEND=noninteractive dpkg -i "$@"; \
+    test "$(dpkg-query -W -f='${Version}' apt)" = '3.2.1ubuntu0.1'; \
+    test "$(dpkg-query -W -f='${Version}' libapt-pkg7.0)" = '3.2.1ubuntu0.1'; \
+    rm -f /tmp/apt-*.deb /tmp/libapt-pkg7.0-*.deb
+
 COPY --from=helm-builder /out/helm /usr/bin/helm
 COPY --from=helm-builder /out/HELM-LICENSE /out/HELM-BUILDINFO.txt /out/HELM-PACKAGES.txt /licenses/
 COPY --from=kubectl-builder /out/kubectl /usr/bin/kubectl
@@ -109,6 +139,8 @@ COPY --from=kubectl-builder /out/KUBERNETES-LICENSE /out/KUBECTL-BUILDINFO.txt /
 COPY ubuntu-apt.lock /licenses/ubuntu-apt.lock
 COPY ubuntu-security-packages.lock /licenses/ubuntu-security-packages.lock
 COPY install-ubuntu-security-updates /usr/local/libexec/pasturestack/install-ubuntu-security-updates
+COPY ubuntu-current-security.lock /licenses/ubuntu-current-security.lock
+COPY install-current-ubuntu-security-updates /usr/local/libexec/pasturestack/install-current-ubuntu-security-updates
 
 ARG IMAGE_VERSION=dev
 ARG SOURCE_REVISION=unknown
@@ -116,7 +148,7 @@ ARG KUBERNETES_VERSION=v1.36.4
 ARG HELM_VERSION=v4.2.4
 ARG HELM_GIT_COMMIT=3900f434fd3ef2b84065dc04508df48f288dba00
 ARG HELM_ORAS_GO_VERSION=2.6.2
-ARG HELM_X_CRYPTO_VERSION=0.57.0
+ARG HELM_X_CRYPTO_VERSION=0.59.0
 
 ENV DEBIAN_FRONTEND=noninteractive \
     HOME=/home/pasturestack \
@@ -158,6 +190,7 @@ RUN set -eux; \
     test ! -e /usr/share/ca-certificates/mozilla/emSign_ECC_Root_CA_-_G3.crt && \
     install -m 0600 -o nobody -g nogroup /etc/ssl/certs/ca-certificates.crt "${SSL_CERT_FILE}" && \
     sh /usr/local/libexec/pasturestack/install-ubuntu-security-updates /licenses/ubuntu-security-packages.lock /etc/ssl/certs/ca-certificates.crt && \
+    UBUNTU_SECURITY_ARCHIVE=https://archive.ubuntu.com/ubuntu sh /usr/local/libexec/pasturestack/install-current-ubuntu-security-updates /licenses/ubuntu-current-security.lock /etc/ssl/certs/ca-certificates.crt && \
     { printf 'snapshot\t%s\n' "${UBUNTU_APT_SNAPSHOT}"; dpkg-query -W -f='${binary:Package}\t${Version}\n' | LC_ALL=C sort; } \
         > /licenses/KUBECTL-SERVICE-UBUNTU-APT-PACKAGES.tsv && \
     rm -f /opt/pasturestack-ca-certificates.deb && \

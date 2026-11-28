@@ -11,7 +11,7 @@ def build_policy_report(report):
     for result in filtered.get("Results", []):
         result["Vulnerabilities"] = [item for item in result.get("Vulnerabilities") or []
             if not (item.get("PkgName") == "linux-libc-dev"
-                    and item.get("InstalledVersion") == "7.0.0-38.38"
+                    and item.get("InstalledVersion") == "7.0.0-44.44"
                     and not str(item.get("FixedVersion") or "").strip()
                     and item.get("Status") == "affected")]
     return filtered

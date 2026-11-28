@@ -69,6 +69,28 @@ jobs:
         shell: bash
         run: bash .github/scripts/check-image-policies.sh
 
+      - name: Retain independent builder diagnostics after a product failure
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if docker image inspect "$DAPPER_IMAGE" >/dev/null 2>&1; then
+            mkdir -p dist
+            socket_group=$(stat -c '%g' /var/run/docker.sock)
+            docker run --rm --user "$(id -u):$(id -g)" --group-add "$socket_group" \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$DAPPER_TRIVY_CACHE:/tmp/trivy-cache" -v "$PWD/dist:/evidence" \
+              --entrypoint /usr/local/bin/trivy "$DAPPER_IMAGE" image \
+              --cache-dir /tmp/trivy-cache --skip-db-update --offline-scan --scanners vuln,secret \
+              --list-all-pkgs --format json --output /evidence/dapper.raw.json "$DAPPER_IMAGE"
+            docker run --rm --user "$(id -u):$(id -g)" --group-add "$socket_group" \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$DAPPER_TRIVY_CACHE:/tmp/trivy-cache" -v "$PWD/dist:/evidence" \
+              --entrypoint /usr/local/bin/trivy "$DAPPER_IMAGE" image \
+              --cache-dir /tmp/trivy-cache --skip-db-update --offline-scan \
+              --format cyclonedx --output /evidence/dapper.cdx.json "$DAPPER_IMAGE"
+          fi
+
       - name: Upload short-lived SBOM and scan evidence
         if: ${{ always() && hashFiles('dist/*.json') != '' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
