@@ -99,7 +99,7 @@ RUN set -eux; \
     cp LICENSE /out/KUBERNETES-LICENSE; \
     chmod 0444 /out/KUBECTL-BUILDINFO.txt /out/KUBERNETES-LICENSE
 
-FROM ubuntu:26.04@sha256:2260313b31c8c011cd2eebe728008efac1b3982be73eb71348ea2648d2c0e09b
+FROM ubuntu:26.04@sha256:2260313b31c8c011cd2eebe728008efac1b3982be73eb71348ea2648d2c0e09b AS qualified_backports
 
 COPY --from=snapshot-ca-certificates /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 ARG DAPPER_HOST_ARCH=amd64
@@ -240,14 +240,21 @@ RUN --mount=from=ubuntu_security_backports,source=/out,target=/opt/pasturestack/
     done; \
     printf '%s\n' 'ghcr.io/pasturestack/ubuntu-security-backports:v0.1.1@sha256:45d6b507b63a18459ae5cf76afd4d9731f8ef43b9c40e4c3dbb01899e1752b19' > "${evidence}/bundle-image.txt"; \
     (cd "${evidence}" && sha256sum manifest.json qualification.json openvex.json source-inputs.lock.json install.json verify.json bundle-image.txt > SHA256SUMS); \
-    # Official fixes supersede older qualified backports; preserve their historical receipts.
-    UBUNTU_SECURITY_ARCHIVE=https://archive.ubuntu.com/ubuntu sh /usr/local/libexec/pasturestack/install-current-ubuntu-security-updates /licenses/ubuntu-current-security.lock /etc/ssl/certs/ca-certificates.crt; \
-    test -z "$(dpkg --audit)"; \
     dpkg-query -W -f='${binary:Package}\t${Version}\n' | LC_ALL=C sort > /usr/share/pasturestack/ubuntu-security-packages.tsv; \
     . /licenses/ubuntu-apt.lock; \
     { printf 'snapshot\t%s\n' "${UBUNTU_APT_SNAPSHOT}"; dpkg-query -W -f='${binary:Package}\t${Version}\n' | LC_ALL=C sort; } \
         > /licenses/KUBECTL-SERVICE-UBUNTU-APT-PACKAGES.tsv; \
     rm -f /var/cache/ldconfig/aux-cache
+
+# Preserve exact historical backport qualification, then apply signed official fixes.
+FROM qualified_backports AS runtime
+RUN set -eux; \
+    UBUNTU_SECURITY_ARCHIVE=https://archive.ubuntu.com/ubuntu sh /usr/local/libexec/pasturestack/install-current-ubuntu-security-updates /licenses/ubuntu-current-security.lock /etc/ssl/certs/ca-certificates.crt; \
+    test -z "$(dpkg --audit)"; \
+    dpkg-query -W -f='${binary:Package}\t${Version}\n' | LC_ALL=C sort > /usr/share/pasturestack/ubuntu-security-packages.tsv; \
+    . /licenses/ubuntu-apt.lock; \
+    { printf 'snapshot\t%s\n' "${UBUNTU_APT_SNAPSHOT}"; dpkg-query -W -f='${binary:Package}\t${Version}\n' | LC_ALL=C sort; } > /licenses/KUBECTL-SERVICE-UBUNTU-APT-PACKAGES.tsv; \
+    apt-get clean; rm -rf /var/lib/apt/lists/*; rm -f /var/cache/ldconfig/aux-cache
 
 USER 65534:65534
 CMD ["kubectl-service.sh"]

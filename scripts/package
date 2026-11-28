@@ -67,6 +67,7 @@ if [ -n "${DOCKER_BUILD_NETWORK:-}" ]; then
     build_args+=(--network "${DOCKER_BUILD_NETWORK}")
 fi
 
+docker build "${build_args[@]}" --target qualified_backports -t "$IMAGE-backports" .
 docker build "${build_args[@]}" -t "$IMAGE" .
 
 test "$(docker run --rm --entrypoint /usr/bin/helm "$IMAGE" version --template '{{ .Version }} {{ .GitCommit }} {{ .GitTreeState }} {{ .GoVersion }}')" \
@@ -122,6 +123,8 @@ trivy image --skip-db-update --offline-scan --scanners vuln,secret \
     --output ../dist/kubectl-service.security-raw.json "$IMAGE"
 trivy image --skip-db-update --offline-scan --format cyclonedx \
     --output ../dist/kubectl-service.cdx.json "$IMAGE"
+trivy image --skip-db-update --offline-scan --format cyclonedx \
+    --output ../dist/backport-stage.cdx.json "$IMAGE-backports"
 trivy image --skip-db-update --offline-scan --scanners vuln,secret \
     --vex ../security/runtime-openvex.json --vex ../dist/ubuntu-backports/openvex.json \
     --severity CRITICAL,HIGH --exit-code 1 "$IMAGE"

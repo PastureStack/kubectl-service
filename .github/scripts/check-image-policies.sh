@@ -45,8 +45,10 @@ fi
 (cd dist/bundle-tools && \
     test "$(grep -Ec '^[0-9a-f]{64}  verify-consumer-evidence\.py$' SHA256SUMS)" -eq 1 && \
     grep -E '^[0-9a-f]{64}  verify-consumer-evidence\.py$' SHA256SUMS | sha256sum --check -)
+python3 -B .github/scripts/test-official-runtime-packages.py
+python3 .github/scripts/verify-official-runtime-packages.py dist/backport-stage.cdx.json dist/kubectl-service.cdx.json package/ubuntu-current-security.lock > dist/official-runtime-transition.json
 python3 dist/bundle-tools/verify-consumer-evidence.py \
-    --evidence-dir dist/ubuntu-backports --sbom dist/kubectl-service.cdx.json \
+    --evidence-dir dist/ubuntu-backports --sbom dist/backport-stage.cdx.json \
     --bundle-checksums dist/bundle-tools/SHA256SUMS \
     --expected-bundle-digest 'sha256:45d6b507b63a18459ae5cf76afd4d9731f8ef43b9c40e4c3dbb01899e1752b19' > dist/ubuntu-backports-validation.json
 tar -cf dist/ubuntu-backports-evidence.tar -C dist ubuntu-backports ubuntu-backports-validation.json
